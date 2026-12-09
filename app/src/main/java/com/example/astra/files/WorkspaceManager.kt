@@ -11,6 +11,11 @@ import kotlinx.coroutines.withContext
 
 class WorkspaceManager(private val context: Context) {
 
+  private companion object {
+    const val MAX_TREE_NODES = 2_500
+    const val MAX_TREE_DEPTH = 24
+  }
+
   val defaultWorkspaceDir: File by lazy {
     File(context.filesDir, "projects/workspace").apply {
       if (!exists()) {
@@ -46,6 +51,7 @@ class WorkspaceManager(private val context: Context) {
         ?.filter { !it.name.startsWith(".astra") }
         ?.sortedWith(compareBy<File> { !it.isDirectory }.thenBy { it.name.lowercase() })
         .orEmpty()
+        .take(MAX_TREE_NODES)
 
     val result = mutableListOf<FileNode>()
     for (child in children) {
@@ -64,8 +70,8 @@ class WorkspaceManager(private val context: Context) {
           isExpanded = expanded,
         )
       )
-      if (expanded) {
-        result.addAll(buildLocalTree(child, depth + 1, expandedIds))
+      if (expanded && depth < MAX_TREE_DEPTH && result.size < MAX_TREE_NODES) {
+        result.addAll(buildLocalTree(child, depth + 1, expandedIds).take(MAX_TREE_NODES - result.size))
       }
     }
     return result
@@ -120,12 +126,13 @@ class WorkspaceManager(private val context: Context) {
 
     val sorted =
       rawNodes.sortedWith(compareBy<FileNode> { !it.isDirectory }.thenBy { it.name.lowercase() })
+        .take(MAX_TREE_NODES)
     val result = mutableListOf<FileNode>()
     for (node in sorted) {
       result.add(node)
-      if (node.isExpanded) {
+      if (node.isExpanded && depth < MAX_TREE_DEPTH && result.size < MAX_TREE_NODES) {
         val childDocId = DocumentsContract.getDocumentId(Uri.parse(node.pathOrUri))
-        result.addAll(buildSafTree(treeUri, childDocId, depth + 1, expandedIds))
+        result.addAll(buildSafTree(treeUri, childDocId, depth + 1, expandedIds).take(MAX_TREE_NODES - result.size))
       }
     }
     return result

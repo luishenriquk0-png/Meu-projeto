@@ -14,7 +14,7 @@ class WorkspaceManager(private val context: Context) {
   private companion object {
     const val MAX_TREE_NODES = 2_500
     const val MAX_TREE_DEPTH = 24
-    const val MAX_SEARCH_FILES = 600
+    const val MAX_SEARCH_FILES = 150
   }
 
   val defaultWorkspaceDir: File by lazy {
@@ -353,7 +353,7 @@ class WorkspaceManager(private val context: Context) {
       val matches = mutableListOf<SearchMatch>()
       val allNodes = collectAllFiles(root)
       for (node in allNodes) {
-        if (node.sizeBytes > 1_500_000L) continue
+        if (node.sizeBytes > 512_000L) continue
         if (isLikelyBinary(node.name)) continue
         val content = readFileContent(node.pathOrUri, node.isSafUri).getOrNull() ?: continue
         val lines = content.split('\n')

@@ -1,0 +1,6 @@
+{
+  "name": "Astra Editor",
+  "description": "Editor de código profissional para Android com interface cinza grafite, árvore de arquivos, abas, destaque de sintaxe, autocompletar e terminal integrado.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

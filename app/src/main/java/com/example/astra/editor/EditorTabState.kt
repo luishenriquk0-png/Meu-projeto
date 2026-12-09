@@ -189,22 +189,34 @@ class EditorTabState(
   }
 
   fun undo(): Boolean {
+    val previousText = textFieldValue.text
     val prev = undoStack.removeLastOrNull() ?: return false
     redoStack.addLast(textFieldValue)
     textFieldValue = prev
     isDirty = (prev.text != savedContent)
-    refreshCursorMetrics(textChanged = true)
+    refreshCursorMetrics(
+      textChanged = true,
+      previousText = previousText,
+      replacedStart = 0,
+      replacedEnd = previousText.length,
+    )
     canUndo = undoStack.isNotEmpty()
     canRedo = redoStack.isNotEmpty()
     return true
   }
 
   fun redo(): Boolean {
+    val previousText = textFieldValue.text
     val next = redoStack.removeLastOrNull() ?: return false
     undoStack.addLast(textFieldValue)
     textFieldValue = next
     isDirty = (next.text != savedContent)
-    refreshCursorMetrics(textChanged = true)
+    refreshCursorMetrics(
+      textChanged = true,
+      previousText = previousText,
+      replacedStart = 0,
+      replacedEnd = previousText.length,
+    )
     canUndo = undoStack.isNotEmpty()
     canRedo = redoStack.isNotEmpty()
     return true

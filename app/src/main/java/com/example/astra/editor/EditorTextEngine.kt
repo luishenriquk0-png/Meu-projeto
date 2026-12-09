@@ -194,7 +194,8 @@ object EditorTextEngine {
     return text.length
   }
 
-  private const val MAX_BRACKET_SCAN = 60_000
+  // Bracket matching is a visual convenience; keep it bounded on mobile CPUs.
+  private const val MAX_BRACKET_SCAN = 2_048
 
   fun findMatchingBrackets(text: String, cursorOffset: Int): Pair<Int, Int>? {
     if (text.isEmpty()) return null

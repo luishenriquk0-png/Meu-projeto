@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -196,17 +197,16 @@ private fun TerminalView(
 
   Column(modifier = Modifier.fillMaxSize()) {
     if (sessions.size > 1 || activeSession != null) {
-      Row(
+      LazyRow(
         modifier =
           Modifier.fillMaxWidth()
             .height(21.dp)
             .background(palette.panelBg)
-            .horizontalScroll(rememberScrollState())
             .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
       ) {
-        sessions.forEach { s ->
+        items(sessions, key = { it.id }) { s ->
           val isCur = s.id == activeSession?.id
           Text(
             text = if (s.isRunning) "${s.title}*" else s.title,
@@ -221,15 +221,17 @@ private fun TerminalView(
           )
         }
         activeSession?.let { s ->
-          Spacer(modifier = Modifier.width(6.dp))
-          Text(
-            text = s.workingDirectory,
-            color = palette.textMuted,
-            fontFamily = JetBrainsMonoFontFamily,
-            fontSize = 9.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
+          item {
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+              text = s.workingDirectory,
+              color = palette.textMuted,
+              fontFamily = JetBrainsMonoFontFamily,
+              fontSize = 9.sp,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
         }
       }
       HorizontalDivider(thickness = 1.dp, color = palette.border)

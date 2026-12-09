@@ -373,6 +373,7 @@ object EditorTextEngine {
     text: String,
     query: String,
     caseSensitive: Boolean = false,
+    maxResults: Int = 300,
   ): List<TextSearchRange> {
     if (query.isEmpty() || text.isEmpty()) return emptyList()
     val results = mutableListOf<TextSearchRange>()
@@ -380,7 +381,7 @@ object EditorTextEngine {
     while (idx >= 0) {
       results.add(TextSearchRange(idx, idx + query.length))
       idx = text.indexOf(query, startIndex = idx + query.length.coerceAtLeast(1), ignoreCase = !caseSensitive)
-      if (results.size >= 300) break
+      if (results.size >= maxResults) break
     }
     return results
   }
@@ -392,7 +393,7 @@ object EditorTextEngine {
     caseSensitive: Boolean = false,
   ): Pair<String, Int> {
     if (query.isEmpty()) return text to 0
-    val matches = findAllOccurrences(text, query, caseSensitive)
+    val matches = findAllOccurrences(text, query, caseSensitive, maxResults = Int.MAX_VALUE)
     if (matches.isEmpty()) return text to 0
     val sb = StringBuilder(text.length)
     var lastEnd = 0

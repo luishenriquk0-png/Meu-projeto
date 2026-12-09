@@ -617,9 +617,14 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
         .readFileContent(path, tab.isSafUri)
         .onSuccess { fresh ->
           tab.recordUndoSnapshot(tab.textFieldValue, forceDiscrete = true)
+          val previousText = tab.textFieldValue.text
           tab.textFieldValue = TextFieldValue(fresh, TextRange(0))
           tab.markSaved(fresh)
-          tab.refreshCursorMetrics()
+          tab.refreshCursorMetrics(
+            previousText = previousText,
+            replacedStart = 0,
+            replacedEnd = previousText.length,
+          )
           refreshHighlighting(tab, immediate = true)
           setStatus("Recarregado: ${tab.title}")
           scheduleSessionSave()

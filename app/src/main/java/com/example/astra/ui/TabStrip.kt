@@ -2,18 +2,17 @@ package com.example.astra.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -40,16 +39,15 @@ fun TabStrip(
   val palette = AstraTheme.palette
 
   Column(modifier = Modifier.fillMaxWidth().background(palette.tabInactiveBg)) {
-    Row(
+    LazyRow(
       modifier =
         Modifier.fillMaxWidth()
           .height(27.dp)
-          .horizontalScroll(rememberScrollState())
           .padding(horizontal = 4.dp, vertical = 2.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-      tabs.forEachIndexed { index, tab ->
+      itemsIndexed(tabs, key = { _, tab -> tab.id }) { index, tab ->
         val isActive = index == activeTabIndex
         val tabShape =
           RoundedCornerShape(
@@ -106,21 +104,23 @@ fun TabStrip(
         }
       }
 
-      Box(
-        modifier =
-          Modifier.fillMaxHeight()
+      item {
+        Box(
+          modifier =
+            Modifier.fillMaxHeight()
             .clip(RoundedCornerShape(AstraTheme.ControlRadius))
             .clickable(onClick = onNewUntitledTab)
             .padding(horizontal = 8.dp)
             .testTag("new_tab_button"),
         contentAlignment = Alignment.Center,
       ) {
-        Text(
-          text = "+",
-          color = palette.textSecondary,
-          fontFamily = InterFontFamily,
-          fontSize = 12.sp,
-        )
+          Text(
+            text = "+",
+            color = palette.textSecondary,
+            fontFamily = InterFontFamily,
+            fontSize = 12.sp,
+          )
+        }
       }
     }
     HorizontalDivider(thickness = 1.dp, color = palette.border)

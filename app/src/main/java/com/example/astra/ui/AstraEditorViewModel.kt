@@ -1274,6 +1274,24 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
     val lang = tab.language
     val syntaxPalette = syntaxPaletteForCurrentTheme()
 
+    // Large documents stay editable without rebuilding a full syntax tree on each keystroke.
+    // Their line index is refreshed off the main thread after typing becomes idle.
+    if (text.length > LARGE_DOCUMENT_THRESHOLD) {
+      lexJobs[tab.id]?.cancel()
+      tab.lexedLines = emptyList()
+      lexJobs[tab.id] =
+        viewModelScope.launch {
+          delay(220)
+          val offsets = withContext(Dispatchers.Default) {
+            EditorTextEngine.computeLineStartOffsets(text)
+          }
+          if (tab.textFieldValue.text == text) {
+            tab.applyBackgroundLineIndex(text, offsets)
+          }
+        }
+      return
+    }
+
     if (immediate) {
       lexJobs.remove(tab.id)?.cancel()
       val lexed = lexer.updateLexedLines(text, lang, tab.lexedLines)
@@ -1298,6 +1316,10 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
           tab.highlightedText = annotated
         }
       }
+  }
+
+  private companion object {
+    const val LARGE_DOCUMENT_THRESHOLD = 60_000
   }
 
   private fun scheduleSessionSave(saveDraftTabId: String? = null) {

@@ -380,7 +380,7 @@ object EditorTextEngine {
     while (idx >= 0) {
       results.add(TextSearchRange(idx, idx + query.length))
       idx = text.indexOf(query, startIndex = idx + query.length.coerceAtLeast(1), ignoreCase = !caseSensitive)
-      if (results.size >= 2000) break
+      if (results.size >= 300) break
     }
     return results
   }

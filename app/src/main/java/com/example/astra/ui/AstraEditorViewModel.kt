@@ -1352,7 +1352,7 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
             val built: AnnotatedString = lexer.buildAnnotatedString(text, updated, syntaxPalette)
             updated to built
           }
-        if (tab.textFieldValue.text == text) {
+        if (tab.textFieldValue.text === text) {
           tab.lexedLines = lexed
           tab.highlightedText = annotated
           tab.highlightedTextSource = text

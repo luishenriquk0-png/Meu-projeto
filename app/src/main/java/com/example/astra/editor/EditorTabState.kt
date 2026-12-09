@@ -137,7 +137,7 @@ class EditorTabState(
     }
 
     for (index in start until insertedEnd) {
-      if (newText[index] == '\\n') updated.add(index + 1)
+      if (newText[index] == '\n') updated.add(index + 1)
     }
 
     for (offset in lineStartOffsets) {

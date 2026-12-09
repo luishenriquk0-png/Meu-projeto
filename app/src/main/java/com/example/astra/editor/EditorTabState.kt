@@ -79,7 +79,7 @@ class EditorTabState(
 
   fun refreshCursorMetrics(textChanged: Boolean = true) {
     val text = textFieldValue.text
-    if (textChanged && text !== lastIndexedText) {
+    if (textChanged && text !== lastIndexedText && text.length <= LARGE_DOCUMENT_THRESHOLD) {
       lineStartOffsets = EditorTextEngine.computeLineStartOffsets(text)
       lastIndexedText = text
       totalLines = lineStartOffsets.size
@@ -90,7 +90,21 @@ class EditorTabState(
     cursorLine = lineIndex + 1
     cursorColumn = (safeOffset - lineStartOffsets[lineIndex]) + 1
     selectionLength = abs(textFieldValue.selection.end - textFieldValue.selection.start)
-    matchingBrackets = EditorTextEngine.findMatchingBrackets(text, safeOffset)
+    matchingBrackets =
+      if (text.length <= LARGE_DOCUMENT_THRESHOLD) {
+        EditorTextEngine.findMatchingBrackets(text, safeOffset)
+      } else {
+        null
+      }
+  }
+
+  /** Apply a line index built off the UI thread; stale results are discarded. */
+  fun applyBackgroundLineIndex(indexedText: String, offsets: IntArray) {
+    if (textFieldValue.text != indexedText) return
+    lineStartOffsets = offsets
+    lastIndexedText = indexedText
+    totalLines = offsets.size.coerceAtLeast(1)
+    refreshCursorMetrics(textChanged = false)
   }
 
   private fun findLineIndexForOffset(offsets: IntArray, offset: Int): Int {
@@ -149,5 +163,6 @@ class EditorTabState(
 
   companion object {
     private const val MAX_UNDO_ENTRIES = 120
+    private const val LARGE_DOCUMENT_THRESHOLD = 60_000
   }
 }

@@ -77,12 +77,29 @@ class EditorTabState(
     refreshCursorMetrics(textChanged = false)
   }
 
-  fun refreshCursorMetrics(textChanged: Boolean = true) {
+  fun refreshCursorMetrics(
+    textChanged: Boolean = true,
+    previousText: String? = null,
+    replacedStart: Int? = null,
+    replacedEnd: Int? = null,
+  ) {
     val text = textFieldValue.text
-    if (textChanged && text !== lastIndexedText && text.length <= LARGE_DOCUMENT_THRESHOLD) {
-      lineStartOffsets = EditorTextEngine.computeLineStartOffsets(text)
-      lastIndexedText = text
-      totalLines = lineStartOffsets.size
+    if (textChanged && text != lastIndexedText) {
+      if (previousText != null && replacedStart != null && replacedEnd != null) {
+        lineStartOffsets =
+          updateLineStartOffsets(
+            previousText = previousText,
+            newText = text,
+            replacedStart = replacedStart,
+            replacedEnd = replacedEnd,
+          )
+        lastIndexedText = text
+        totalLines = lineStartOffsets.size
+      } else if (text.length <= LARGE_DOCUMENT_THRESHOLD) {
+        lineStartOffsets = EditorTextEngine.computeLineStartOffsets(text)
+        lastIndexedText = text
+        totalLines = lineStartOffsets.size
+      }
     }
 
     val safeOffset = textFieldValue.selection.start.coerceIn(0, text.length)
@@ -96,6 +113,43 @@ class EditorTabState(
       } else {
         null
       }
+  }
+
+  /**
+   * Updates only the edited section of the line index. Typing one character no longer scans
+   * every character in a 500+ line document on the UI thread.
+   */
+  private fun updateLineStartOffsets(
+    previousText: String,
+    newText: String,
+    replacedStart: Int,
+    replacedEnd: Int,
+  ): IntArray {
+    val start = replacedStart.coerceIn(0, previousText.length)
+    val end = replacedEnd.coerceIn(start, previousText.length)
+    val delta = newText.length - previousText.length
+    val insertedLength = (newText.length - (previousText.length - (end - start))).coerceAtLeast(0)
+    val insertedEnd = (start + insertedLength).coerceAtMost(newText.length)
+    val updated = ArrayList<Int>(lineStartOffsets.size + 4)
+
+    for (offset in lineStartOffsets) {
+      if (offset <= start) updated.add(offset) else break
+    }
+
+    for (index in start until insertedEnd) {
+      if (newText[index] == '\\n') updated.add(index + 1)
+    }
+
+    for (offset in lineStartOffsets) {
+      val belongsToSuffix = if (end > start) offset >= end else offset > end
+      if (belongsToSuffix) {
+        val shifted = offset + delta
+        if (updated.isEmpty() || shifted > updated.last()) updated.add(shifted)
+      }
+    }
+
+    if (updated.isEmpty()) updated.add(0)
+    return updated.toIntArray()
   }
 
   /** Apply a line index built off the UI thread; stale results are discarded. */
@@ -163,6 +217,6 @@ class EditorTabState(
 
   companion object {
     private const val MAX_UNDO_ENTRIES = 120
-    private const val LARGE_DOCUMENT_THRESHOLD = 60_000
+    private const val LARGE_DOCUMENT_THRESHOLD = 12_000
   }
 }

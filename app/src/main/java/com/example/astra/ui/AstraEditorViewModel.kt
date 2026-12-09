@@ -872,6 +872,12 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
   private fun updateCompletions(tab: EditorTabState) {
     completionJob?.cancel()
     val value = tab.textFieldValue
+    // Symbol extraction scans the whole document. Disable it for long files so typing
+    // never competes with a background indexer on low-memory Android devices.
+    if (value.text.length > LARGE_DOCUMENT_THRESHOLD || tab.totalLines > 250) {
+      dismissCompletions()
+      return
+    }
     if (!value.selection.collapsed) {
       dismissCompletions()
       return

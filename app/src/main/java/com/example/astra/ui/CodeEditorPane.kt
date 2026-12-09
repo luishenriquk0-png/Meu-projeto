@@ -661,7 +661,9 @@ private fun AutocompleteStrip(
           .padding(horizontal = 4.dp, vertical = 3.dp),
       horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-      items.forEachIndexed { index, item ->
+      // Keep the suggestion strip lightweight; navigation buttons can still move through
+      // the complete result set without composing hundreds of chips at once.
+      items.take(12).forEachIndexed { index, item ->
         val selected = index == selectedIndex
         Row(
           modifier =

@@ -911,7 +911,7 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
       if (
         activeTab?.id != tab.id ||
           tab.language.id != languageId ||
-          currentValue.text != text ||
+          currentValue.text !== text ||
           currentValue.selection.start != cursor
       ) {
         return@launch
@@ -1014,7 +1014,7 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
       }
       if (
         activeTab?.id == tab.id &&
-          tab.textFieldValue.text == text &&
+          tab.textFieldValue.text === text &&
           findQuery == query &&
           findCaseSensitive == caseSensitive
       ) {
@@ -1334,7 +1334,7 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
           val offsets = withContext(Dispatchers.Default) {
             EditorTextEngine.computeLineStartOffsets(text)
           }
-          if (tab.textFieldValue.text == text) {
+          if (tab.textFieldValue.text === text) {
             tab.applyBackgroundLineIndex(text, offsets)
           }
         }

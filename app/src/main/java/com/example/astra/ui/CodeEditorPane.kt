@@ -274,13 +274,13 @@ fun CodeEditorPane(
 
     // VisualTransformation ensuring exact offset mapping and safe fallback
     val highlightedAnnotated = tab.highlightedText
+    val highlightedSourceText = tab.highlightedTextSource
     val visualTransformation =
-      remember(highlightedAnnotated) {
+      remember(highlightedAnnotated, highlightedSourceText) {
         VisualTransformation { input ->
-          if (
-            highlightedAnnotated.text.length == input.text.length &&
-              highlightedAnnotated.text == input.text
-          ) {
+          // Reference comparison is O(1); String equality here scanned the entire file on
+          // every keystroke when the cursor was near the end of a long document.
+          if (highlightedSourceText === input.text) {
             TransformedText(highlightedAnnotated, OffsetMapping.Identity)
           } else {
             TransformedText(input, OffsetMapping.Identity)

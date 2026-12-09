@@ -14,6 +14,7 @@ class WorkspaceManager(private val context: Context) {
   private companion object {
     const val MAX_TREE_NODES = 2_500
     const val MAX_TREE_DEPTH = 24
+    const val MAX_SEARCH_FILES = 600
   }
 
   val defaultWorkspaceDir: File by lazy {
@@ -48,10 +49,12 @@ class WorkspaceManager(private val context: Context) {
     val children =
       dir
         .listFiles()
+        ?.asSequence()
         ?.filter { !it.name.startsWith(".astra") }
+        ?.take(MAX_TREE_NODES)
         ?.sortedWith(compareBy<File> { !it.isDirectory }.thenBy { it.name.lowercase() })
+        ?.toList()
         .orEmpty()
-        .take(MAX_TREE_NODES)
 
     val result = mutableListOf<FileNode>()
     for (child in children) {
@@ -98,7 +101,7 @@ class WorkspaceManager(private val context: Context) {
         val nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
         val mimeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
         val sizeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
-        while (cursor.moveToNext()) {
+        while (cursor.moveToNext() && rawNodes.size < MAX_TREE_NODES) {
           val docId = cursor.getString(idCol) ?: continue
           val name = cursor.getString(nameCol) ?: docId
           val mime = cursor.getString(mimeCol) ?: ""
@@ -385,6 +388,7 @@ class WorkspaceManager(private val context: Context) {
         .walkTopDown()
         .onEnter { !it.name.startsWith(".astra") }
         .filter { it.isFile }
+        .take(MAX_SEARCH_FILES)
         .forEach { file ->
           result.add(
             FileNode(
@@ -423,6 +427,7 @@ class WorkspaceManager(private val context: Context) {
           val mime = cursor.getString(mimeCol) ?: ""
           val size = if (sizeCol >= 0 && !cursor.isNull(sizeCol)) cursor.getLong(sizeCol) else 0L
           val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId).toString()
+          if (out.size >= MAX_SEARCH_FILES) break
           if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
             collectSafFiles(treeUri, docId, out)
           } else {

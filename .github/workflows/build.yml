@@ -92,9 +92,6 @@ jobs:
           distribution: temurin
           java-version: ${{ steps.prepare.outputs.jdk }}
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v4
 

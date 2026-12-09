@@ -965,6 +965,7 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
   }
 
   fun closeFindBar() {
+    findJob?.cancel()
     showFindReplaceBar = false
     activeTab?.let {
       it.searchMatches = emptyList()
@@ -992,6 +993,8 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
     val query = findQuery
     val caseSensitive = findCaseSensitive
     findJob?.cancel()
+    tab.searchMatches = emptyList()
+    tab.activeSearchIndex = -1
 
     if (query.isEmpty()) {
       tab.searchMatches = emptyList()
@@ -1113,8 +1116,8 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
     if (query.isBlank()) return
     settings = settings.copy(showBottomPanel = true)
     activeBottomTab = BottomPanelTab.PROJECT_SEARCH
-    isSearchingProject = true
     projectSearchJob?.cancel()
+    isSearchingProject = true
     val rootSnapshot = workspaceRoot
     projectSearchJob = viewModelScope.launch {
       val results = workspaceManager.searchInWorkspace(rootSnapshot, query)
@@ -1317,7 +1320,7 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
 
     // On mobile, laying out and syntax-highlighting a long document on every edit
     // competes with the keyboard and scrolling. Keep long files plain-text and editable.
-    if (text.length > LARGE_DOCUMENT_THRESHOLD) {
+    if (text.length > LARGE_DOCUMENT_THRESHOLD || tab.totalLines > 250) {
       lexJobs[tab.id]?.cancel()
       tab.lexedLines = emptyList()
       lexJobs[tab.id] =

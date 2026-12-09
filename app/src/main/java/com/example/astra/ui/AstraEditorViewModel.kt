@@ -166,6 +166,9 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
 
   private val lexJobs = mutableMapOf<String, Job>()
   private var completionJob: Job? = null
+  private var findJob: Job? = null
+  private var fileTreeJob: Job? = null
+  private var projectSearchJob: Job? = null
   private var persistSessionJob: Job? = null
   private var statusClearJob: Job? = null
   private var zoomBadgeJob: Job? = null
@@ -271,8 +274,12 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
   }
 
   fun refreshFileTree() {
-    viewModelScope.launch {
-      fileTreeNodes = workspaceManager.listTree(workspaceRoot, expandedFolderIds)
+    fileTreeJob?.cancel()
+    val rootSnapshot = workspaceRoot
+    val expandedSnapshot = expandedFolderIds.toSet()
+    fileTreeJob = viewModelScope.launch {
+      val nodes = workspaceManager.listTree(rootSnapshot, expandedSnapshot)
+      if (workspaceRoot == rootSnapshot) fileTreeNodes = nodes
     }
   }
 
@@ -720,7 +727,11 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
     tab.recordUndoSnapshot(oldValue)
     tab.textFieldValue = processed
     tab.isDirty = (processed.text != tab.savedContent)
-    tab.refreshCursorMetrics()
+    tab.refreshCursorMetrics(
+      previousText = oldValue.text,
+      replacedStart = oldValue.selection.min,
+      replacedEnd = oldValue.selection.max,
+    )
 
     // Keep keystrokes on the UI thread lightweight; syntax analysis runs asynchronously.
     refreshHighlighting(tab, immediate = false)
@@ -842,7 +853,11 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
     tab.recordUndoSnapshot(oldValue, forceDiscrete = forceUndo)
     tab.textFieldValue = newValue
     tab.isDirty = (newValue.text != tab.savedContent)
-    tab.refreshCursorMetrics()
+    tab.refreshCursorMetrics(
+      previousText = oldValue.text,
+      replacedStart = oldValue.selection.min,
+      replacedEnd = oldValue.selection.max,
+    )
     refreshHighlighting(tab, immediate = false)
     dismissCompletions()
     scheduleSessionSave(saveDraftTabId = tab.id)
@@ -973,10 +988,33 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
 
   private fun updateFindMatchesForActiveTab() {
     val tab = activeTab ?: return
-    val matches =
-      EditorTextEngine.findAllOccurrences(tab.textFieldValue.text, findQuery, findCaseSensitive)
-    tab.searchMatches = matches
-    tab.activeSearchIndex = if (matches.isEmpty()) -1 else 0
+    val text = tab.textFieldValue.text
+    val query = findQuery
+    val caseSensitive = findCaseSensitive
+    findJob?.cancel()
+
+    if (query.isEmpty()) {
+      tab.searchMatches = emptyList()
+      tab.activeSearchIndex = -1
+      return
+    }
+
+    findJob = viewModelScope.launch {
+      delay(90)
+      val matches = withContext(Dispatchers.Default) {
+        EditorTextEngine.findAllOccurrences(text, query, caseSensitive)
+      }
+      if (
+        activeTab?.id == tab.id &&
+          tab.textFieldValue.text == text &&
+          findQuery == query &&
+          findCaseSensitive == caseSensitive
+      ) {
+        tab.searchMatches = matches
+        tab.activeSearchIndex = if (matches.isEmpty()) -1 else 0
+        if (matches.isEmpty()) setStatus("Nenhuma ocorrencia encontrada")
+      }
+    }
   }
 
   fun findNextOccurrence() {
@@ -985,12 +1023,11 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
       openFindBar(withReplace = false)
       return
     }
-    if (tab.searchMatches.isEmpty()) updateFindMatchesForActiveTab()
-    val matches = tab.searchMatches
-    if (matches.isEmpty()) {
-      setStatus("Nenhuma ocorrencia encontrada")
+    if (tab.searchMatches.isEmpty()) {
+      updateFindMatchesForActiveTab()
       return
     }
+    val matches = tab.searchMatches
     val nextIdx = (tab.activeSearchIndex + 1) % matches.size
     tab.activeSearchIndex = nextIdx
     val target = matches[nextIdx]
@@ -1005,12 +1042,11 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
       openFindBar(withReplace = false)
       return
     }
-    if (tab.searchMatches.isEmpty()) updateFindMatchesForActiveTab()
-    val matches = tab.searchMatches
-    if (matches.isEmpty()) {
-      setStatus("Nenhuma ocorrencia encontrada")
+    if (tab.searchMatches.isEmpty()) {
+      updateFindMatchesForActiveTab()
       return
     }
+    val matches = tab.searchMatches
     val prevIdx = if (tab.activeSearchIndex <= 0) matches.lastIndex else tab.activeSearchIndex - 1
     tab.activeSearchIndex = prevIdx
     val target = matches[prevIdx]
@@ -1078,11 +1114,15 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
     settings = settings.copy(showBottomPanel = true)
     activeBottomTab = BottomPanelTab.PROJECT_SEARCH
     isSearchingProject = true
-    viewModelScope.launch {
-      val results = workspaceManager.searchInWorkspace(workspaceRoot, query)
-      projectSearchResults = results
-      isSearchingProject = false
-      setStatus("Busca global: ${results.size} ocorrencias")
+    projectSearchJob?.cancel()
+    val rootSnapshot = workspaceRoot
+    projectSearchJob = viewModelScope.launch {
+      val results = workspaceManager.searchInWorkspace(rootSnapshot, query)
+      if (projectSearchQuery == query && workspaceRoot == rootSnapshot) {
+        projectSearchResults = results
+        isSearchingProject = false
+        setStatus("Busca global: ${results.size} ocorrencias")
+      }
     }
   }
 
@@ -1273,15 +1313,16 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
     val text = tab.textFieldValue.text
     val lang = tab.language
     val syntaxPalette = syntaxPaletteForCurrentTheme()
+    val previousLines = tab.lexedLines
 
-    // Large documents stay editable without rebuilding a full syntax tree on each keystroke.
-    // Their line index is refreshed off the main thread after typing becomes idle.
+    // On mobile, laying out and syntax-highlighting a long document on every edit
+    // competes with the keyboard and scrolling. Keep long files plain-text and editable.
     if (text.length > LARGE_DOCUMENT_THRESHOLD) {
       lexJobs[tab.id]?.cancel()
       tab.lexedLines = emptyList()
       lexJobs[tab.id] =
         viewModelScope.launch {
-          delay(220)
+          delay(180)
           val offsets = withContext(Dispatchers.Default) {
             EditorTextEngine.computeLineStartOffsets(text)
           }
@@ -1292,22 +1333,14 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
       return
     }
 
-    if (immediate) {
-      lexJobs.remove(tab.id)?.cancel()
-      val lexed = lexer.updateLexedLines(text, lang, tab.lexedLines)
-      tab.lexedLines = lexed
-      tab.highlightedText = lexer.buildAnnotatedString(text, lexed, syntaxPalette)
-      return
-    }
-
+    // Even opening a file must not lex/build AnnotatedString on the main thread.
     lexJobs[tab.id]?.cancel()
     lexJobs[tab.id] =
       viewModelScope.launch {
-        // Coalesce rapid keystrokes so obsolete documents are not lexed in parallel.
-        delay(80)
+        if (!immediate) delay(110)
         val (lexed, annotated) =
           withContext(Dispatchers.Default) {
-            val updated = lexer.updateLexedLines(text, lang, tab.lexedLines)
+            val updated = lexer.updateLexedLines(text, lang, previousLines)
             val built: AnnotatedString = lexer.buildAnnotatedString(text, updated, syntaxPalette)
             updated to built
           }
@@ -1319,7 +1352,7 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
   }
 
   private companion object {
-    const val LARGE_DOCUMENT_THRESHOLD = 60_000
+    const val LARGE_DOCUMENT_THRESHOLD = 12_000
   }
 
   private fun scheduleSessionSave(saveDraftTabId: String? = null) {

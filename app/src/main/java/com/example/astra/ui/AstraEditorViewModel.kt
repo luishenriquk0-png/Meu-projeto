@@ -1355,6 +1355,7 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
         if (tab.textFieldValue.text == text) {
           tab.lexedLines = lexed
           tab.highlightedText = annotated
+          tab.highlightedTextSource = text
         }
       }
   }

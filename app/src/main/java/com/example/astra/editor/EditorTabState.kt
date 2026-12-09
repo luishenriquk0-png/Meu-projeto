@@ -86,7 +86,7 @@ class EditorTabState(
     replacedEnd: Int? = null,
   ) {
     val text = textFieldValue.text
-    if (textChanged && text != lastIndexedText) {
+    if (textChanged && text !== lastIndexedText) {
       if (previousText != null && replacedStart != null && replacedEnd != null) {
         lineStartOffsets =
           updateLineStartOffsets(
@@ -156,7 +156,7 @@ class EditorTabState(
 
   /** Apply a line index built off the UI thread; stale results are discarded. */
   fun applyBackgroundLineIndex(indexedText: String, offsets: IntArray) {
-    if (textFieldValue.text != indexedText) return
+    if (textFieldValue.text !== indexedText) return
     lineStartOffsets = offsets
     lastIndexedText = indexedText
     totalLines = offsets.size.coerceAtLeast(1)

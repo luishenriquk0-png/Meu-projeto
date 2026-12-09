@@ -860,8 +860,8 @@ class AstraEditorViewModel(application: Application) : AndroidViewModel(applicat
     tab.isDirty = (newValue.text != tab.savedContent)
     tab.refreshCursorMetrics(
       previousText = oldValue.text,
-      replacedStart = oldValue.selection.min,
-      replacedEnd = oldValue.selection.max,
+      replacedStart = 0,
+      replacedEnd = oldValue.text.length,
     )
     refreshHighlighting(tab, immediate = false)
     dismissCompletions()

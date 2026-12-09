@@ -57,6 +57,8 @@ class EditorTabState(
   // Incremental syntax highlighting state
   var lexedLines: List<LexedLine> = emptyList()
   var highlightedText by mutableStateOf(AnnotatedString(initialContent))
+  // Identity token: avoids comparing the entire document string during every text-field recompose.
+  var highlightedTextSource: String = initialContent
 
   // Undo / Redo history
   private val undoStack = ArrayDeque<TextFieldValue>()

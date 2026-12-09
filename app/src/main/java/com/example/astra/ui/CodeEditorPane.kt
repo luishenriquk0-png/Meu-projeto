@@ -276,7 +276,7 @@ fun CodeEditorPane(
     val highlightedAnnotated = tab.highlightedText
     val highlightedSourceText = tab.highlightedTextSource
     val visualTransformation =
-      remember(highlightedAnnotated, highlightedSourceText) {
+      remember(highlightedAnnotated) {
         VisualTransformation { input ->
           // Reference comparison is O(1); String equality here scanned the entire file on
           // every keystroke when the cursor was near the end of a long document.

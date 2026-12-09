@@ -95,7 +95,7 @@ class EditorTabState(
           )
         lastIndexedText = text
         totalLines = lineStartOffsets.size
-      } else if (text.length <= LARGE_DOCUMENT_THRESHOLD) {
+      } else if (text.length <= LARGE_DOCUMENT_THRESHOLD && totalLines <= LARGE_DOCUMENT_LINE_THRESHOLD) {
         lineStartOffsets = EditorTextEngine.computeLineStartOffsets(text)
         lastIndexedText = text
         totalLines = lineStartOffsets.size
@@ -218,5 +218,6 @@ class EditorTabState(
   companion object {
     private const val MAX_UNDO_ENTRIES = 120
     private const val LARGE_DOCUMENT_THRESHOLD = 12_000
+    private const val LARGE_DOCUMENT_LINE_THRESHOLD = 250
   }
 }

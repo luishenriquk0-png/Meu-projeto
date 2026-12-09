@@ -110,7 +110,7 @@ class EditorTabState(
     cursorColumn = (safeOffset - lineStartOffsets[lineIndex]) + 1
     selectionLength = abs(textFieldValue.selection.end - textFieldValue.selection.start)
     matchingBrackets =
-      if (text.length <= LARGE_DOCUMENT_THRESHOLD) {
+      if (text.length <= LARGE_DOCUMENT_THRESHOLD && totalLines <= LARGE_DOCUMENT_LINE_THRESHOLD) {
         EditorTextEngine.findMatchingBrackets(text, safeOffset)
       } else {
         null

@@ -1,0 +1,125 @@
+name: Android Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract project archive and prepare repository
+        id: prepare
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f projeto.zip ]; then
+            python3 - <<'PY'
+          import os, shutil, zipfile
+          archive = "projeto.zip"
+          with zipfile.ZipFile(archive) as z:
+              root = os.path.realpath(".")
+              for item in z.infolist():
+                  target = os.path.realpath(os.path.join(root, item.filename))
+                  if target != root and not target.startswith(root + os.sep):
+                      raise SystemExit("Arquivo ZIP contém caminho fora da raiz: " + item.filename)
+              z.extractall(root)
+          candidates = [d for d in os.listdir(".") if os.path.isdir(d) and os.path.isfile(os.path.join(d, "settings.gradle")) or os.path.isdir(d) and os.path.isfile(os.path.join(d, "settings.gradle.kts"))]
+          root_has_settings = os.path.isfile("settings.gradle") or os.path.isfile("settings.gradle.kts")
+          if not root_has_settings and len(candidates) == 1:
+              folder = candidates[0]
+              for name in os.listdir(folder):
+                  src = os.path.join(folder, name)
+                  dst = os.path.join(".", name)
+                  if os.path.exists(dst):
+                      if os.path.isdir(dst) and os.path.isdir(src):
+                          shutil.copytree(src, dst, dirs_exist_ok=True)
+                          shutil.rmtree(src)
+                      else:
+                          raise SystemExit("Conflito ao mover conteúdo: " + name)
+                  else:
+                      shutil.move(src, dst)
+              os.rmdir(folder)
+          os.remove(archive)
+          PY
+          fi
+          if [ -f local.properties ]; then rm -f local.properties; fi
+          touch .gitignore
+          for entry in "build/" ".gradle/" "local.properties" "*.iml" ".idea/" "**/build/"; do
+            grep -Fxq "$entry" .gitignore || echo "$entry" >> .gitignore
+          done
+          if [ ! -f settings.gradle ] && [ ! -f settings.gradle.kts ]; then
+            echo "Não foi encontrado settings.gradle(.kts) na raiz após a extração."
+            find . -maxdepth 3 -type f | sort | head -200
+            exit 1
+          fi
+          if [ ! -d app ]; then
+            echo "A pasta app/ não foi encontrada na raiz."
+            find . -maxdepth 3 -type f | sort | head -200
+            exit 1
+          fi
+          AGP=$(grep -RhoE 'com\.android\.application[^\n]*version[ =]?["'\'' ]*[0-9]+\.[0-9]+(\.[0-9]+)?|com\.android\.tools\.build:gradle:[0-9]+\.[0-9]+(\.[0-9]+)?' --include='*.gradle' --include='*.gradle.kts' --include='*.toml' . 2>/dev/null | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1 || true)
+          JDK=17
+          if grep -RqsE 'VERSION_21|jvmToolchain\(21\)|JavaLanguageVersion\.of\(21\)' --include='*.gradle' --include='*.gradle.kts' --include='*.properties' .; then JDK=21; fi
+          echo "jdk=$JDK" >> "$GITHUB_OUTPUT"
+          echo "agp=$AGP" >> "$GITHUB_OUTPUT"
+          echo "Arquivos extraídos; AGP detectado: ${AGP:-não identificado}; JDK: $JDK"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Extract Android project and prepare build [skip ci]"
+            git push origin HEAD:main
+          fi
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ steps.prepare.outputs.jdk }}
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure Gradle wrapper
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f gradle/wrapper/gradle-wrapper.jar ] || [ ! -f gradlew ]; then
+            if [ -f gradle/wrapper/gradle-wrapper.properties ]; then
+              DIST_URL=$(grep '^distributionUrl=' gradle/wrapper/gradle-wrapper.properties | cut -d= -f2- | sed 's/\\\\:/:/g')
+              VERSION=$(echo "$DIST_URL" | grep -oE 'gradle-[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1 | sed 's/gradle-//')
+            else
+              VERSION=8.7
+            fi
+            VERSION=${VERSION:-8.7}
+            curl -fsSL "https://services.gradle.org/distributions/gradle-${VERSION}-bin.zip" -o /tmp/gradle.zip
+            unzip -q /tmp/gradle.zip -d /tmp
+            /tmp/gradle-${VERSION}/bin/gradle wrapper --gradle-version "${VERSION}" --distribution-type bin
+          fi
+          chmod +x gradlew
+          test -f gradle/wrapper/gradle-wrapper.jar
+
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
